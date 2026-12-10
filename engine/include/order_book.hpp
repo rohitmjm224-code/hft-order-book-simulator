@@ -18,6 +18,9 @@
 // Represents an executed trade.
 struct Trade {
 
+    // Unique trade identifier.
+    std::uint64_t trade_id;
+
     std::uint64_t buy_order_id;
     std::uint64_t sell_order_id;
 
@@ -44,6 +47,12 @@ private:
     // Stores the latest status of every accepted order.
     std::unordered_map<std::uint64_t, OrderStatus> order_statuses_;
 
+    // Stores the complete trade history of this stock.
+    std::vector<Trade> trade_history_;
+
+    // Generates sequential trade IDs within this OrderBook.
+    std::uint64_t next_trade_id_ = 1;
+
     // Buy orders: highest price first.
     std::map<
         std::int64_t,
@@ -51,13 +60,11 @@ private:
         std::greater<std::int64_t>
     > buy_orders_;
 
-
     // Sell orders: lowest price first.
     std::map<
         std::int64_t,
         std::deque<LimitOrder>
     > sell_orders_;
-
 
     // One OrderBook handles one stock symbol.
     std::string symbol_;
@@ -69,12 +76,18 @@ public:
     std::vector<Trade> add_order(LimitOrder order);
 
     // Cancel an existing order using its unique order ID.
-    // Returns true if cancellation succeeds, otherwise false.
     bool cancel_order(std::uint64_t order_id);
 
     // Retrieve the latest status of an order.
-    // Returns nullopt if the order ID is unknown.
     std::optional<OrderStatus> get_order_status(
+        std::uint64_t order_id
+    ) const;
+
+    // Retrieve the complete trade history.
+    std::vector<Trade> get_trade_history() const;
+
+    // Retrieve all trades involving a particular order.
+    std::vector<Trade> get_trade_history_by_order_id(
         std::uint64_t order_id
     ) const;
 

@@ -2,6 +2,7 @@
 #include "order_book.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
@@ -80,8 +81,16 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
                 resting_order.remaining_quantity
             );
 
-            // Record the trade at the resting SELL price.
-            trades.push_back({
+            // Prevent trade ID overflow.
+            if (next_trade_id_ ==
+                std::numeric_limits<std::uint64_t>::max()) {
+
+                throw std::overflow_error("Trade ID limit reached");
+            }
+
+            // Create the executed trade at the resting SELL price.
+            Trade trade{
+                next_trade_id_++,
 
                 order.order_id,
                 resting_order.order_id,
@@ -96,8 +105,11 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
                 executed_quantity,
 
                 std::chrono::system_clock::now()
+            };
 
-            });
+            // Return the trade and save it permanently in history.
+            trades.push_back(trade);
+            trade_history_.push_back(trade);
 
             // Update remaining quantities.
             order.remaining_quantity -= executed_quantity;
@@ -115,7 +127,6 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
                 active_order_ids_.erase(resting_order.order_id);
 
                 resting_orders.pop_front();
-
             }
             else {
 
@@ -123,7 +134,6 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
 
                 order_statuses_[resting_order.order_id] =
                     OrderStatus::PartiallyFilled;
-
             }
 
             // Remove empty price level.
@@ -162,8 +172,16 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
                 resting_order.remaining_quantity
             );
 
-            // Record the trade at the resting BUY price.
-            trades.push_back({
+            // Prevent trade ID overflow.
+            if (next_trade_id_ ==
+                std::numeric_limits<std::uint64_t>::max()) {
+
+                throw std::overflow_error("Trade ID limit reached");
+            }
+
+            // Create the executed trade at the resting BUY price.
+            Trade trade{
+                next_trade_id_++,
 
                 resting_order.order_id,
                 order.order_id,
@@ -178,8 +196,11 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
                 executed_quantity,
 
                 std::chrono::system_clock::now()
+            };
 
-            });
+            // Return the trade and save it permanently in history.
+            trades.push_back(trade);
+            trade_history_.push_back(trade);
 
             // Update remaining quantities.
             order.remaining_quantity -= executed_quantity;
@@ -197,7 +218,6 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
                 active_order_ids_.erase(resting_order.order_id);
 
                 resting_orders.pop_front();
-
             }
             else {
 
@@ -205,7 +225,6 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
 
                 order_statuses_[resting_order.order_id] =
                     OrderStatus::PartiallyFilled;
-
             }
 
             // Remove empty price level.
@@ -223,17 +242,14 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
     if (order.remaining_quantity == 0) {
 
         order.status = OrderStatus::Filled;
-
     }
     else if (order.remaining_quantity < order.quantity) {
 
         order.status = OrderStatus::PartiallyFilled;
-
     }
     else {
 
         order.status = OrderStatus::Open;
-
     }
 
     order_statuses_[order.order_id] = order.status;
@@ -252,14 +268,12 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
             buy_orders_[order.price_paise].push_back(
                 std::move(order)
             );
-
         }
         else {
 
             sell_orders_[order.price_paise].push_back(
                 std::move(order)
             );
-
         }
     }
 
@@ -360,6 +374,39 @@ std::optional<OrderStatus> OrderBook::get_order_status(
     }
 
     return it->second;
+}
+
+
+// ==========================================
+// GET COMPLETE TRADE HISTORY
+// ==========================================
+
+std::vector<Trade> OrderBook::get_trade_history() const {
+
+    return trade_history_;
+}
+
+
+// ==========================================
+// GET TRADE HISTORY BY ORDER ID
+// ==========================================
+
+std::vector<Trade> OrderBook::get_trade_history_by_order_id(
+    std::uint64_t order_id
+) const {
+
+    std::vector<Trade> matching_trades;
+
+    for (const auto& trade : trade_history_) {
+
+        if (trade.buy_order_id == order_id ||
+            trade.sell_order_id == order_id) {
+
+            matching_trades.push_back(trade);
+        }
+    }
+
+    return matching_trades;
 }
 
 
