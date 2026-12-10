@@ -1,47 +1,298 @@
 
 #include "order_book.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
 
 // ==========================================
-// Add an order to the appropriate order book
+// ADD ORDER AND MATCH AGAINST EXISTING ORDERS
 // ==========================================
 
-void OrderBook::add_order(LimitOrder order) {
+std::vector<Trade> OrderBook::add_order(LimitOrder order) {
 
-    switch (order.side) {
+    std::vector<Trade> trades;
 
-        case Side::Buy:
+
+    // This order book supports one stock symbol.
+    if (symbol_.empty()) {
+        symbol_ = order.symbol;
+    }
+    else if (symbol_ != order.symbol) {
+        throw std::invalid_argument(
+            "OrderBook cannot contain different stock symbols"
+        );
+    }
+
+
+    if (order.remaining_quantity == 0 ||
+        order.remaining_quantity > order.quantity) {
+
+        throw std::invalid_argument(
+            "Invalid remaining order quantity"
+        );
+    }
+
+
+    // ======================================
+    // CASE 1: INCOMING BUY ORDER
+    // ======================================
+
+    if (order.side == Side::Buy) {
+
+        while (
+            order.remaining_quantity > 0 &&
+            !sell_orders_.empty()
+        ) {
+
+            auto best_ask_it = sell_orders_.begin();
+
+
+            // Buyer's limit must be >= seller's price.
+            if (best_ask_it->first > order.price_paise) {
+                break;
+            }
+
+
+            auto& resting_orders = best_ask_it->second;
+
+            LimitOrder& resting_order = resting_orders.front();
+
+
+            // Determine executable quantity.
+            std::uint64_t executed_quantity = std::min(
+                order.remaining_quantity,
+                resting_order.remaining_quantity
+            );
+
+
+            // Record the trade at the resting SELL price.
+            trades.push_back({
+
+                order.order_id,
+                resting_order.order_id,
+
+                order.user_id,
+                resting_order.user_id,
+
+                order.symbol,
+
+                resting_order.price_paise,
+
+                executed_quantity,
+
+                std::chrono::system_clock::now()
+
+            });
+
+
+            // Update remaining quantities.
+            order.remaining_quantity -= executed_quantity;
+
+            resting_order.remaining_quantity -= executed_quantity;
+
+
+            // Remove fully executed resting order.
+            if (resting_order.remaining_quantity == 0) {
+
+                resting_orders.pop_front();
+
+            }
+
+
+            // Remove empty price level.
+            if (resting_orders.empty()) {
+
+                sell_orders_.erase(best_ask_it);
+
+            }
+
+        }
+
+
+        // Store any unexecuted BUY quantity.
+        if (order.remaining_quantity > 0) {
 
             buy_orders_[order.price_paise].push_back(
                 std::move(order)
             );
 
-            break;
+        }
+
+    }
 
 
-        case Side::Sell:
+    // ======================================
+    // CASE 2: INCOMING SELL ORDER
+    // ======================================
+
+    else if (order.side == Side::Sell) {
+
+        while (
+            order.remaining_quantity > 0 &&
+            !buy_orders_.empty()
+        ) {
+
+            auto best_bid_it = buy_orders_.begin();
+
+
+            // Seller's limit must be <= buyer's price.
+            if (best_bid_it->first < order.price_paise) {
+                break;
+            }
+
+
+            auto& resting_orders = best_bid_it->second;
+
+            LimitOrder& resting_order = resting_orders.front();
+
+
+            // Determine executable quantity.
+            std::uint64_t executed_quantity = std::min(
+                order.remaining_quantity,
+                resting_order.remaining_quantity
+            );
+
+
+            // Record the trade at the resting BUY price.
+            trades.push_back({
+
+                resting_order.order_id,
+                order.order_id,
+
+                resting_order.user_id,
+                order.user_id,
+
+                order.symbol,
+
+                resting_order.price_paise,
+
+                executed_quantity,
+
+                std::chrono::system_clock::now()
+
+            });
+
+
+            // Update remaining quantities.
+            order.remaining_quantity -= executed_quantity;
+
+            resting_order.remaining_quantity -= executed_quantity;
+
+
+            // Remove fully executed resting order.
+            if (resting_order.remaining_quantity == 0) {
+
+                resting_orders.pop_front();
+
+            }
+
+
+            // Remove empty price level.
+            if (resting_orders.empty()) {
+
+                buy_orders_.erase(best_bid_it);
+
+            }
+
+        }
+
+
+        // Store any unexecuted SELL quantity.
+        if (order.remaining_quantity > 0) {
 
             sell_orders_[order.price_paise].push_back(
                 std::move(order)
             );
 
-            break;
+        }
 
-
-        default:
-
-            throw std::invalid_argument(
-                "Invalid order side"
-            );
     }
+
+    else {
+
+        throw std::invalid_argument("Invalid order side");
+
+    }
+
+
+    return trades;
+}
+
+// ==========================================
+// CANCEL AN EXISTING ORDER
+// ==========================================
+
+bool OrderBook::cancel_order(std::uint64_t order_id) {
+
+    // ======================================
+    // SEARCH BUY ORDERS
+    // ======================================
+
+    for (auto price_it = buy_orders_.begin();
+         price_it != buy_orders_.end();
+         ++price_it) {
+
+        auto& orders = price_it->second;
+
+        for (auto order_it = orders.begin();
+             order_it != orders.end();
+             ++order_it) {
+
+            if (order_it->order_id == order_id) {
+
+                // Remove the matching order.
+                orders.erase(order_it);
+
+                // Remove the price level if no orders remain.
+                if (orders.empty()) {
+                    buy_orders_.erase(price_it);
+                }
+
+                return true;
+            }
+        }
+    }
+
+
+    // ======================================
+    // SEARCH SELL ORDERS
+    // ======================================
+
+    for (auto price_it = sell_orders_.begin();
+         price_it != sell_orders_.end();
+         ++price_it) {
+
+        auto& orders = price_it->second;
+
+        for (auto order_it = orders.begin();
+             order_it != orders.end();
+             ++order_it) {
+
+            if (order_it->order_id == order_id) {
+
+                // Remove the matching order.
+                orders.erase(order_it);
+
+                // Remove the price level if no orders remain.
+                if (orders.empty()) {
+                    sell_orders_.erase(price_it);
+                }
+
+                return true;
+            }
+        }
+    }
+
+    // Order ID was not found.
+    return false;
 }
 
 
+
 // ==========================================
-// Get the best bid (highest buying price)
+// GET BEST BID
 // ==========================================
 
 std::optional<std::int64_t> OrderBook::get_best_bid() const {
@@ -55,7 +306,7 @@ std::optional<std::int64_t> OrderBook::get_best_bid() const {
 
 
 // ==========================================
-// Get the best ask (lowest selling price)
+// GET BEST ASK
 // ==========================================
 
 std::optional<std::int64_t> OrderBook::get_best_ask() const {
@@ -69,7 +320,7 @@ std::optional<std::int64_t> OrderBook::get_best_ask() const {
 
 
 // ==========================================
-// Get total remaining quantity at a price
+// GET TOTAL QUANTITY AT A PRICE
 // ==========================================
 
 std::int64_t OrderBook::get_quantity_at_price(
@@ -80,7 +331,6 @@ std::int64_t OrderBook::get_quantity_at_price(
     std::int64_t total_quantity = 0;
 
 
-    // Search inside the BUY order book.
     if (side == Side::Buy) {
 
         auto it = buy_orders_.find(price_paise);
@@ -98,7 +348,6 @@ std::int64_t OrderBook::get_quantity_at_price(
     }
 
 
-    // Search inside the SELL order book.
     else if (side == Side::Sell) {
 
         auto it = sell_orders_.find(price_paise);
@@ -114,6 +363,7 @@ std::int64_t OrderBook::get_quantity_at_price(
         }
 
     }
+
 
     return total_quantity;
 }
