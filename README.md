@@ -1,2 +1,2 @@
 # hft-order-book-simulator
-Virtual stock exchange with a C++ matching engine
+A multi-user virtual stock exchange featuring a C++ order matching engine, simulated Indian stock market, virtual wallets, and real-time trading.
