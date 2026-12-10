@@ -16,6 +16,7 @@ LimitOrder::LimitOrder(
     : order_id(id),
       user_id(std::move(user)),
       symbol(std::move(stock)),
+      status(OrderStatus::New),
       side(order_side),
       price_paise(price),
       quantity(qty),

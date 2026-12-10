@@ -12,6 +12,7 @@
 #include <vector>
 #include <chrono>
 #include <unordered_set>
+#include <unordered_map>
 
 
 // Represents an executed trade.
@@ -39,6 +40,9 @@ private:
 
     // Tracks IDs of orders currently resting in the book.
     std::unordered_set<std::uint64_t> active_order_ids_;
+
+    // Stores the latest status of every accepted order.
+    std::unordered_map<std::uint64_t, OrderStatus> order_statuses_;
 
     // Buy orders: highest price first.
     std::map<
@@ -68,14 +72,17 @@ public:
     // Returns true if cancellation succeeds, otherwise false.
     bool cancel_order(std::uint64_t order_id);
 
+    // Retrieve the latest status of an order.
+    // Returns nullopt if the order ID is unknown.
+    std::optional<OrderStatus> get_order_status(
+        std::uint64_t order_id
+    ) const;
 
     // Return the highest buying price.
     std::optional<std::int64_t> get_best_bid() const;
 
-
     // Return the lowest selling price.
     std::optional<std::int64_t> get_best_ask() const;
-
 
     // Return total remaining quantity at a price.
     std::int64_t get_quantity_at_price(

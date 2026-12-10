@@ -11,6 +11,15 @@ enum class Side {
     Sell
 };
 
+// Represents the lifecycle status of an order.
+enum class OrderStatus {
+    New,
+    Open,
+    PartiallyFilled,
+    Filled,
+    Cancelled
+};
+
 // Represents an individual limit order.
 struct LimitOrder {
 
@@ -18,6 +27,9 @@ struct LimitOrder {
     std::uint64_t order_id;
     std::string user_id;
     std::string symbol;
+
+    // Current order lifecycle status.
+    OrderStatus status = OrderStatus::New;
 
     // Trading information
     Side side;
