@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include <chrono>
+#include <unordered_set>
 
 
 // Represents an executed trade.
@@ -35,6 +36,9 @@ struct Trade {
 class OrderBook {
 
 private:
+
+    // Tracks IDs of orders currently resting in the book.
+    std::unordered_set<std::uint64_t> active_order_ids_;
 
     // Buy orders: highest price first.
     std::map<

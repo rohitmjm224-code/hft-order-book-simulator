@@ -14,6 +14,13 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
 
     std::vector<Trade> trades;
 
+    // Reject duplicate IDs of currently active orders.
+    if (active_order_ids_.count(order.order_id) > 0) {
+    throw std::invalid_argument(
+        "Duplicate active order ID"
+    );
+}
+
 
     // This order book supports one stock symbol.
     if (symbol_.empty()) {
@@ -114,6 +121,8 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
         // Store any unexecuted BUY quantity.
         if (order.remaining_quantity > 0) {
 
+            active_order_ids_.insert(order.order_id);
+
             buy_orders_[order.price_paise].push_back(
                 std::move(order)
             );
@@ -184,6 +193,8 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
             // Remove fully executed resting order.
             if (resting_order.remaining_quantity == 0) {
 
+                active_order_ids_.erase(resting_order.order_id);
+
                 resting_orders.pop_front();
 
             }
@@ -201,6 +212,8 @@ std::vector<Trade> OrderBook::add_order(LimitOrder order) {
 
         // Store any unexecuted SELL quantity.
         if (order.remaining_quantity > 0) {
+
+            active_order_ids_.insert(order.order_id);
 
             sell_orders_[order.price_paise].push_back(
                 std::move(order)
@@ -244,6 +257,7 @@ bool OrderBook::cancel_order(std::uint64_t order_id) {
 
                 // Remove the matching order.
                 orders.erase(order_it);
+                active_order_ids_.erase(order_id);
 
                 // Remove the price level if no orders remain.
                 if (orders.empty()) {
@@ -274,6 +288,7 @@ bool OrderBook::cancel_order(std::uint64_t order_id) {
 
                 // Remove the matching order.
                 orders.erase(order_it);
+                active_order_ids_.erase(order_id);
 
                 // Remove the price level if no orders remain.
                 if (orders.empty()) {
