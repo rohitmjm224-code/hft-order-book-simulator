@@ -159,8 +159,56 @@ void test_duplicate_trade_rejection() {
     std::cout << "PASS: Duplicate trade rejection\n";
 }
 
+void test_large_number_partial_sale() {
+
+    Portfolio portfolio("user1");
+
+    // Buy 1 share at a very high price.
+    portfolio.apply_trade(
+        create_trade(
+            1, "user1", "user2",
+            "TEST", 3999999999LL, 1
+        )
+    );
+
+    // Buy almost 4 billion additional shares at 1 paise each.
+    portfolio.apply_trade(
+        create_trade(
+            2, "user1", "user2",
+            "TEST", 1, 3999999999ULL
+        )
+    );
+
+    // Total: 4 billion shares.
+    // Total invested: 7,999,999,998 paise.
+
+    // Sell 3,999,999,999 shares at 1 paise each.
+    portfolio.apply_trade(
+        create_trade(
+            3, "user3", "user1",
+            "TEST", 1, 3999999999ULL
+        )
+    );
+
+    const Position* position =
+        portfolio.get_position("TEST");
+
+    assert(position != nullptr);
+
+    assert(position->quantity == 1);
+
+    // Remaining cost basis after proportional allocation.
+    assert(position->invested_value_paise == 2);
+
+    // Sale proceeds minus allocated cost basis.
+    assert(position->realized_pnl_paise == -3999999997LL);
+
+    std::cout << "PASS: Large-number partial sale\n";
+}
 
 int main() {
+
+    test_large_number_partial_sale();
 
     test_buy_shares();
     test_weighted_average_price();

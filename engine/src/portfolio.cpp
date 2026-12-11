@@ -5,6 +5,55 @@
 #include <stdexcept>
 #include <utility>
 
+namespace {
+
+std::uint64_t multiply_divide_floor(
+    std::uint64_t a,
+    std::uint64_t b,
+    std::uint64_t denominator
+) {
+    if (denominator == 0 || a >= denominator) {
+        throw std::invalid_argument(
+            "Invalid multiply-divide arguments"
+        );
+    }
+
+    std::uint64_t quotient = 0;
+    std::uint64_t remainder = 0;
+
+    // Process b one bit at a time, from most significant to least.
+    for (int bit = 63; bit >= 0; --bit) {
+
+        quotient *= 2;
+
+        // Double the current remainder.
+        // Safe here because denominator is bounded by INT64_MAX.
+        std::uint64_t carry = 0;
+        remainder *= 2;
+
+        if (remainder >= denominator) {
+            remainder -= denominator;
+            ++carry;
+        }
+
+        // Add a if the current bit of b is 1.
+        if ((b >> bit) & 1ULL) {
+            remainder += a;
+
+            if (remainder >= denominator) {
+                remainder -= denominator;
+                ++carry;
+            }
+        }
+
+        quotient += carry;
+    }
+
+    return quotient;
+}
+
+} // namespace
+
 
 Portfolio::Portfolio(std::string user_id)
     : user_id_(std::move(user_id)) {
@@ -183,9 +232,8 @@ void Portfolio::apply_trade(const Trade& trade) {
 
         Position& position = it->second;
 
+
         // Allocate the existing cost basis proportionally.
-        // This avoids multiplying the full invested value
-        // by the quantity, which could overflow.
         const std::uint64_t old_quantity =
             position.quantity;
 
@@ -196,28 +244,32 @@ void Portfolio::apply_trade(const Trade& trade) {
 
         if (quantity < old_quantity) {
 
-            const std::int64_t quotient =
-                old_invested /
-                static_cast<std::int64_t>(old_quantity);
+            const std::uint64_t denominator =
+                old_quantity;
 
-            const std::int64_t remainder =
-                old_invested %
-                static_cast<std::int64_t>(old_quantity);
+            const std::uint64_t quotient =
+                static_cast<std::uint64_t>(old_invested) /
+                denominator;
 
-            cost_basis =
-                quotient * static_cast<std::int64_t>(quantity);
+            const std::uint64_t remainder =
+                static_cast<std::uint64_t>(old_invested) %
+                denominator;
 
-            // The remainder is smaller than old_quantity.
-            // Use long double for this small fractional allocation.
-            const long double fractional_cost =
-                static_cast<long double>(remainder) *
-                static_cast<long double>(quantity) /
-                static_cast<long double>(old_quantity);
+            const std::uint64_t whole_cost =
+                quotient * quantity;
 
-            cost_basis += static_cast<std::int64_t>(
-                fractional_cost
+            const std::uint64_t fractional_cost =
+                multiply_divide_floor(
+                    remainder,
+                    quantity,
+                    denominator
+                );
+
+            cost_basis = static_cast<std::int64_t>(
+                whole_cost + fractional_cost
             );
         }
+
 
         // Calculate realized profit or loss.
         const std::int64_t realized_pnl =
