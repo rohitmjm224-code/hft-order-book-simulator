@@ -13,6 +13,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <optional>
+#include <vector>
 
 class TradingService {
 private:
@@ -121,4 +123,17 @@ public:
         std::int64_t price_paise,
         std::uint64_t quantity
     );
+
+    std::vector<PriceLevel> get_market_depth(
+        const std::string& symbol,
+        Side side
+    ) const;
+
+    std::vector<Trade> get_trade_history(
+        const std::string& symbol
+    ) const;
+
+    std::optional<OrderStatus> get_order_status(
+        std::uint64_t order_id
+    ) const;
 };

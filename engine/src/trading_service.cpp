@@ -159,6 +159,7 @@ void TradingService::seed_inventory(
     // for the same symbol.
     for (const auto& [order_id, record] : orders_) {
         (void)order_id;
+
         if (record.user_id == user_id && record.symbol == symbol) {
             throw std::invalid_argument(
                 "Cannot seed inventory while an order is outstanding"
@@ -181,7 +182,6 @@ void TradingService::seed_inventory(
         throw;
     }
 }
-
 
 std::uint64_t TradingService::submit_limit_order(
     const std::string& user_id,
@@ -226,6 +226,7 @@ std::uint64_t TradingService::submit_limit_order(
 
     // 3. Reserve cash for BUY orders or shares for SELL orders.
     ShareReservationKey share_key{user_id, symbol};
+
     bool shares_reserved = false;
     bool cash_reserved = false;
 
@@ -290,6 +291,7 @@ std::uint64_t TradingService::submit_limit_order(
 
         // 5. Submit to the matching engine.
         OrderBook& book = *order_books_.at(symbol);
+
         const std::vector<Trade> trades =
             book.add_order(std::move(order));
 
@@ -434,4 +436,52 @@ std::uint64_t TradingService::submit_limit_order(
 
         throw;
     }
+}
+
+// ============================================================
+// MARKET DATA METHODS
+// ============================================================
+
+std::vector<PriceLevel> TradingService::get_market_depth(
+    const std::string& symbol,
+    Side side
+) const
+{
+    auto it = order_books_.find(symbol);
+
+    if (it == order_books_.end()) {
+        throw std::invalid_argument("Symbol is not registered");
+    }
+
+    return it->second->get_market_depth(side);
+}
+
+std::vector<Trade> TradingService::get_trade_history(
+    const std::string& symbol
+) const
+{
+    auto it = order_books_.find(symbol);
+
+    if (it == order_books_.end()) {
+        throw std::invalid_argument("Symbol is not registered");
+    }
+
+    return it->second->get_trade_history();
+}
+
+std::optional<OrderStatus> TradingService::get_order_status(
+    std::uint64_t order_id
+) const
+{
+    for (const auto& [symbol, order_book] : order_books_) {
+        (void)symbol;
+
+        auto status = order_book->get_order_status(order_id);
+
+        if (status.has_value()) {
+            return status;
+        }
+    }
+
+    return std::nullopt;
 }

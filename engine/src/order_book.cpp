@@ -476,3 +476,74 @@ std::int64_t OrderBook::get_quantity_at_price(
 
     return total_quantity;
 }
+
+
+// ==========================================
+// GET AGGREGATED MARKET DEPTH
+// ==========================================
+
+std::vector<PriceLevel> OrderBook::get_market_depth(
+    Side side
+) const {
+
+    std::vector<PriceLevel> depth;
+
+    if (side == Side::Buy) {
+
+        // Buy levels are already sorted from highest to lowest.
+        for (const auto& [price, orders] : buy_orders_) {
+
+            std::uint64_t total_quantity = 0;
+
+            for (const auto& order : orders) {
+
+                if (order.remaining_quantity >
+                    UINT64_MAX - total_quantity) {
+
+                    throw std::overflow_error(
+                        "Market depth quantity overflow"
+                    );
+                }
+
+                total_quantity += order.remaining_quantity;
+            }
+
+            if (total_quantity > 0) {
+                depth.push_back({
+                    price,
+                    total_quantity
+                });
+            }
+        }
+    }
+    else if (side == Side::Sell) {
+
+        // Sell levels are already sorted from lowest to highest.
+        for (const auto& [price, orders] : sell_orders_) {
+
+            std::uint64_t total_quantity = 0;
+
+            for (const auto& order : orders) {
+
+                if (order.remaining_quantity >
+                    UINT64_MAX - total_quantity) {
+
+                    throw std::overflow_error(
+                        "Market depth quantity overflow"
+                    );
+                }
+
+                total_quantity += order.remaining_quantity;
+            }
+
+            if (total_quantity > 0) {
+                depth.push_back({
+                    price,
+                    total_quantity
+                });
+            }
+        }
+    }
+
+    return depth;
+}

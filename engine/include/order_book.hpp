@@ -14,11 +14,8 @@
 #include <unordered_set>
 #include <unordered_map>
 
-
 // Represents an executed trade.
 struct Trade {
-
-    // Unique trade identifier.
     std::uint64_t trade_id;
 
     std::uint64_t buy_order_id;
@@ -36,6 +33,11 @@ struct Trade {
     std::chrono::system_clock::time_point executed_at;
 };
 
+// Represents one aggregated price level in the order book.
+struct PriceLevel {
+    std::int64_t price_paise;
+    std::uint64_t quantity;
+};
 
 class OrderBook {
 
@@ -68,7 +70,6 @@ private:
 
     // One OrderBook handles one stock symbol.
     std::string symbol_;
-
 
 public:
 
@@ -103,4 +104,8 @@ public:
         std::int64_t price_paise
     ) const;
 
+    // Retrieve all aggregated price levels for one side.
+    std::vector<PriceLevel> get_market_depth(
+        Side side
+    ) const;
 };
