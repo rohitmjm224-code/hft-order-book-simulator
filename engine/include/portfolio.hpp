@@ -3,16 +3,15 @@
 
 #include "order_book.hpp"
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
-#include <functional>
-
 
 // Represents a user's holding in one stock.
 struct Position {
-
     std::string symbol;
 
     // Total shares currently owned.
@@ -28,6 +27,7 @@ struct Position {
     std::int64_t realized_pnl_paise = 0;
 };
 
+// Identifies a processed trade uniquely within a stock symbol.
 struct ProcessedTradeKey {
     std::string symbol;
     std::uint64_t trade_id;
@@ -35,8 +35,11 @@ struct ProcessedTradeKey {
     bool operator==(const ProcessedTradeKey&) const = default;
 };
 
+// Hash function for ProcessedTradeKey.
 struct ProcessedTradeKeyHash {
-    std::size_t operator()(const ProcessedTradeKey& key) const noexcept {
+    std::size_t operator()(
+        const ProcessedTradeKey& key
+    ) const noexcept {
         const std::size_t symbol_hash =
             std::hash<std::string>{}(key.symbol);
 
@@ -49,43 +52,43 @@ struct ProcessedTradeKeyHash {
     }
 };
 
-
 // Represents a user's complete stock portfolio.
 class Portfolio {
-
 private:
-
     std::string user_id_;
 
     // Maps stock symbols to their positions.
     std::unordered_map<std::string, Position> positions_;
 
-    // Prevents the same executed trade from being applied twice.
+    // Prevents the same trade from being processed twice.
     std::unordered_set<
         ProcessedTradeKey,
         ProcessedTradeKeyHash
     > processed_trade_ids_;
 
-
 public:
-
-    // Create a portfolio for one user.
+    // Creates a portfolio for one user.
     explicit Portfolio(std::string user_id);
 
-    // Retrieve the portfolio owner's ID.
+    // Returns the portfolio owner's ID.
     const std::string& get_user_id() const;
 
-    // Retrieve a position for a stock.
-    // Returns nullptr if the user does not own that stock.
+    // Returns a position, or nullptr if no position exists.
     const Position* get_position(
         const std::string& symbol
     ) const;
 
-    // Retrieve all stock positions.
+    // Returns all stock positions.
     const std::unordered_map<std::string, Position>&
     get_all_positions() const;
 
-    // Apply an executed trade to this user's portfolio.
-    void apply_trade(const Trade& trade);
+    // Adds an initial holding purchased with virtual cash.
+    void add_initial_position(
+        const std::string& symbol,
+        std::uint64_t quantity,
+        std::int64_t price_paise
+    );
 
+    // Applies an executed trade to this user's portfolio.
+    void apply_trade(const Trade& trade);
 };

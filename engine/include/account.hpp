@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <cstdint>
@@ -22,7 +23,18 @@ public:
 
     std::int64_t get_total_cash() const;
 
+    // Move available cash into reserved cash.
     void reserve_cash(std::int64_t amount_paise);
 
+    // Return reserved cash to available cash.
     void release_cash(std::int64_t amount_paise);
+
+    // Deduct an executed BUY cost and release unused reservation.
+    void settle_buy(
+        std::int64_t execution_cost_paise,
+        std::int64_t reservation_to_consume_paise
+    );
+
+    // Add proceeds from an executed SELL trade.
+    void credit_cash(std::int64_t amount_paise);
 };

@@ -91,6 +91,44 @@ Portfolio::get_all_positions() const {
 }
 
 
+void Portfolio::add_initial_position(
+    const std::string& symbol,
+    std::uint64_t quantity,
+    std::int64_t price_paise
+) {
+    if (symbol.empty() || quantity == 0 || price_paise <= 0) {
+        throw std::invalid_argument("Invalid initial position");
+    }
+
+    const auto max_value = static_cast<std::uint64_t>(
+        std::numeric_limits<std::int64_t>::max()
+    );
+
+    if (quantity > max_value ||
+        quantity > max_value / static_cast<std::uint64_t>(price_paise)) {
+        throw std::overflow_error("Initial position value overflow");
+    }
+
+    if (positions_.find(symbol) != positions_.end()) {
+        throw std::invalid_argument(
+            "Initial position already exists for this symbol"
+        );
+    }
+
+    const std::int64_t invested =
+        price_paise * static_cast<std::int64_t>(quantity);
+
+    Position position;
+    position.symbol = symbol;
+    position.quantity = quantity;
+    position.invested_value_paise = invested;
+    position.average_price_paise =
+        invested / static_cast<std::int64_t>(quantity);
+
+    positions_.emplace(symbol, std::move(position));
+}
+
+
 void Portfolio::apply_trade(const Trade& trade) {
 
     // Validate trade information.
