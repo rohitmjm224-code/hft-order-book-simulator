@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <functional>
 
 
 // Represents a user's holding in one stock.
@@ -27,6 +28,27 @@ struct Position {
     std::int64_t realized_pnl_paise = 0;
 };
 
+struct ProcessedTradeKey {
+    std::string symbol;
+    std::uint64_t trade_id;
+
+    bool operator==(const ProcessedTradeKey&) const = default;
+};
+
+struct ProcessedTradeKeyHash {
+    std::size_t operator()(const ProcessedTradeKey& key) const noexcept {
+        const std::size_t symbol_hash =
+            std::hash<std::string>{}(key.symbol);
+
+        const std::size_t id_hash =
+            std::hash<std::uint64_t>{}(key.trade_id);
+
+        return symbol_hash ^
+            (id_hash + 0x9e3779b9U +
+             (symbol_hash << 6) + (symbol_hash >> 2));
+    }
+};
+
 
 // Represents a user's complete stock portfolio.
 class Portfolio {
@@ -39,7 +61,10 @@ private:
     std::unordered_map<std::string, Position> positions_;
 
     // Prevents the same executed trade from being applied twice.
-    std::unordered_set<std::uint64_t> processed_trade_ids_;
+    std::unordered_set<
+        ProcessedTradeKey,
+        ProcessedTradeKeyHash
+    > processed_trade_ids_;
 
 
 public:

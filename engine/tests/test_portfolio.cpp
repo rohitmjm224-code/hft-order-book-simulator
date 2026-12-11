@@ -206,8 +206,48 @@ void test_large_number_partial_sale() {
     std::cout << "PASS: Large-number partial sale\n";
 }
 
+void test_same_trade_id_different_symbols() {
+
+    Portfolio portfolio("user1");
+
+    // First trade: RELIANCE, trade ID 1.
+    portfolio.apply_trade(
+        create_trade(
+            1, "user1", "user2",
+            "RELIANCE", 10000, 10
+        )
+    );
+
+    // Second trade: TCS, also trade ID 1.
+    portfolio.apply_trade(
+        create_trade(
+            1, "user1", "user3",
+            "TCS", 20000, 5
+        )
+    );
+
+    const Position* reliance =
+        portfolio.get_position("RELIANCE");
+
+    const Position* tcs =
+        portfolio.get_position("TCS");
+
+    assert(reliance != nullptr);
+    assert(tcs != nullptr);
+
+    assert(reliance->quantity == 10);
+    assert(tcs->quantity == 5);
+
+    assert(reliance->invested_value_paise == 100000);
+    assert(tcs->invested_value_paise == 100000);
+
+    std::cout
+        << "PASS: Same trade ID accepted for different symbols\n";
+}
+
 int main() {
 
+    test_same_trade_id_different_symbols();
     test_large_number_partial_sale();
 
     test_buy_shares();

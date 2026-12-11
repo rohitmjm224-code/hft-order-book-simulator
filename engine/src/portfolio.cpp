@@ -121,8 +121,14 @@ void Portfolio::apply_trade(const Trade& trade) {
         );
     }
 
+    // Identify a trade using its symbol and trade ID.
+    const ProcessedTradeKey trade_key{
+        trade.symbol,
+        trade.trade_id
+    };
+
     // Reject a trade that has already been processed.
-    if (processed_trade_ids_.count(trade.trade_id) > 0) {
+    if (processed_trade_ids_.count(trade_key) > 0) {
         throw std::invalid_argument(
             "Trade has already been processed"
         );
@@ -303,5 +309,5 @@ void Portfolio::apply_trade(const Trade& trade) {
     }
 
     // Record the trade only after the portfolio update succeeds.
-    processed_trade_ids_.insert(trade.trade_id);
+    processed_trade_ids_.insert(trade_key);
 }
