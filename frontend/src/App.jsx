@@ -1,6 +1,9 @@
-
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './App.css'
+import MarketChart from './MarketChart'
+import OrderBook from './OrderBook'
+import TradeHistory from './TradeHistory'
+import OpenOrders from './OpenOrders'
 
 const api = async (path, options = {}) => {
   const response = await fetch(`/api${path}`, {
@@ -37,6 +40,39 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState(null)
   const [activeTab, setActiveTab] = useState('overview')
+
+  useEffect(() => {
+  const handleKeyDown = (event) => {
+    const target = event.target
+
+    // Don't trigger shortcuts while typing.
+    if (
+      target instanceof HTMLElement &&
+      (
+        target.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+      )
+    ) {
+      return
+    }
+
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+
+    const key = event.key.toLowerCase()
+
+    if (key === 'b') {
+      setOrderSide('BUY')
+    } else if (key === 's') {
+      setOrderSide('SELL')
+    }
+  }
+
+  window.addEventListener('keydown', handleKeyDown)
+
+  return () => {
+    window.removeEventListener('keydown', handleKeyDown)
+  }
+}, [])
 
   const notify = (type, text) => setMessage({ type, text })
 
@@ -278,6 +314,19 @@ function App() {
 
           {activeTab === 'overview' && (
             <>
+              <MarketChart
+                symbol={symbol.trim().toUpperCase() || 'RELIANCE'}
+              />
+
+              <OrderBook
+                symbol={symbol.trim().toUpperCase() || 'RELIANCE'}
+              />
+
+              <TradeHistory
+                symbol={symbol.trim().toUpperCase() || 'RELIANCE'}
+                limit={5}
+              />
+
               <section className="stats-grid">
                 <article className="stat-card">
                   <div className="stat-label">AVAILABLE CASH</div>
@@ -380,10 +429,17 @@ function App() {
                   loading={loading}
                 />
               </div>
-              <div className="info-note">
-                <strong>Note:</strong> This version supports limit-order submission, but does not yet expose order-book depth,
-                order status, cancellation, or trade-history endpoints.
-              </div>
+
+              <OpenOrders
+                userId={userId}
+                api={api}
+                money={money}
+                onCancelled={async () => {
+                  await refreshDashboard()
+                  notify('success', 'Order cancelled successfully.')
+              }}
+            />
+
             </section>
           )}
 

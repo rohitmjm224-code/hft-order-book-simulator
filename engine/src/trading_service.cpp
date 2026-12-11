@@ -485,3 +485,123 @@ std::optional<OrderStatus> TradingService::get_order_status(
 
     return std::nullopt;
 }
+
+bool TradingService::cancel_order(
+    std::uint64_t order_id,
+    const std::string& user_id
+)
+{
+    // Find the outstanding order.
+    auto record_it = orders_.find(order_id);
+
+    if (record_it == orders_.end()) {
+        return false;
+    }
+
+    OrderRecord& record = record_it->second;
+
+    // Verify that the order belongs to the requesting user.
+    if (record.user_id != user_id) {
+        return false;
+    }
+
+    // Find the corresponding order book.
+    auto book_it = order_books_.find(record.symbol);
+
+    if (book_it == order_books_.end()) {
+        throw std::logic_error("Order book not found");
+    }
+
+    // Validate reservations before changing the order book.
+    auto account_it = accounts_.end();
+    auto reservation_it = reserved_shares_.end();
+
+    if (record.side == Side::Buy) {
+        account_it = accounts_.find(record.user_id);
+
+        if (account_it == accounts_.end()) {
+            throw std::logic_error("Order account not found");
+        }
+
+        if (
+            record.remaining_reserved_cash_paise <= 0 ||
+            account_it->second.get_reserved_cash() <
+                record.remaining_reserved_cash_paise
+        ) {
+            throw std::logic_error("Invalid reserved cash");
+        }
+    } else {
+        ShareReservationKey key{
+            record.user_id,
+            record.symbol
+        };
+
+        reservation_it = reserved_shares_.find(key);
+
+        if (
+            reservation_it == reserved_shares_.end() ||
+            reservation_it->second < record.remaining_quantity
+        ) {
+            throw std::logic_error("Invalid share reservation");
+        }
+    }
+
+    // Cancel the order in the order book.
+    if (!book_it->second->cancel_order(order_id)) {
+        return false;
+    }
+
+    // Release the remaining reservation.
+    if (record.side == Side::Buy) {
+        account_it->second.release_cash(
+            record.remaining_reserved_cash_paise
+        );
+    } else {
+        reservation_it->second -= record.remaining_quantity;
+
+        if (reservation_it->second == 0) {
+            reserved_shares_.erase(reservation_it);
+        }
+    }
+
+    // Remove the outstanding order record.
+    orders_.erase(record_it);
+
+    return true;
+}
+
+std::vector<OpenOrder> TradingService::get_open_orders(
+    const std::string& user_id
+) const {
+    std::vector<OpenOrder> result;
+
+    for (const auto& [order_id, record] : orders_) {
+        if (record.user_id != user_id) {
+            continue;
+        }
+
+        auto book_it = order_books_.find(record.symbol);
+
+        if (book_it == order_books_.end()) {
+            continue;
+        }
+
+        auto status = book_it->second->get_order_status(order_id);
+
+        if (!status.has_value()) {
+            continue;
+        }
+
+        result.push_back({
+            order_id,
+            record.user_id,
+            record.symbol,
+            record.side,
+            record.limit_price_paise,
+            record.remaining_quantity,
+            status.value()
+        });
+    }
+
+    return result;
+}

@@ -443,32 +443,42 @@ tbody tr:last-child td {
 .side-toggle {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  margin-bottom: 18px;
+  gap: 10px;
+  margin-bottom: 20px;
 }
 
 .side-toggle button {
+  min-height: 54px;
   border: 1px solid #303b4b;
-  border-radius: 7px;
-  padding: 11px;
+  border-radius: 9px;
+  padding: 13px;
   background: #0d1219;
   color: #8b97a9;
   font: inherit;
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 800;
+  letter-spacing: 0.8px;
   cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .side-toggle .buy.selected {
-  border-color: #5c9b46;
-  background: #1c3521;
-  color: #a8e96c;
+  border: 1px solid #22c55e;
+  background: #14532d;
+  color: #bbf7d0;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.18);
 }
 
 .side-toggle .sell.selected {
-  border-color: #a04c54;
-  background: #3a2027;
-  color: #ff858b;
+  border: 1px solid #ef4444;
+  background: #7f1d1d;
+  color: #fecaca;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.18);
+}
+
+.side-toggle button:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
 }
 
 .order-symbol {

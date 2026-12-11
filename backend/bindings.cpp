@@ -47,6 +47,15 @@ PYBIND11_MODULE(trading_engine, m) {
         .def_readonly("price_paise", &PriceLevel::price_paise)
         .def_readonly("quantity", &PriceLevel::quantity);
 
+    py::class_<OpenOrder>(m, "OpenOrder")
+    .def_readonly("order_id", &OpenOrder::order_id)
+    .def_readonly("user_id", &OpenOrder::user_id)
+    .def_readonly("symbol", &OpenOrder::symbol)
+    .def_readonly("side", &OpenOrder::side)
+    .def_readonly("price_paise", &OpenOrder::price_paise)
+    .def_readonly("remaining_quantity", &OpenOrder::remaining_quantity)
+    .def_readonly("status", &OpenOrder::status);
+
     // Executed trade
     py::class_<Trade>(m, "Trade")
         .def_readonly("trade_id", &Trade::trade_id)
@@ -141,5 +150,17 @@ PYBIND11_MODULE(trading_engine, m) {
         .def(
             "get_order_status",
             &TradingService::get_order_status
+        )
+
+        .def(
+            "get_open_orders",
+            &TradingService::get_open_orders
+        )
+
+        // Cancel an outstanding order
+        .def(
+            "cancel_order",
+            &TradingService::cancel_order
         );
+
 }

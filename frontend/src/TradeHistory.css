@@ -1,0 +1,42 @@
+.trade-history-panel {
+  margin-bottom: 20px;
+}
+
+.trade-count {
+  color: #8995a6;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.trade-table-wrap {
+  max-width: 100%;
+}
+
+.trade-price {
+  color: #b6f36b;
+  font-weight: 650;
+}
+
+.trade-empty-state {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #8995a6;
+  font-size: 11px;
+  text-align: center;
+}
+
+.trade-empty-state span {
+  color: #596577;
+  font-size: 10px;
+}
+
+.trade-history-footer {
+  margin: 12px 0 0;
+  color: #596577;
+  font-size: 9px;
+  text-align: right;
+}

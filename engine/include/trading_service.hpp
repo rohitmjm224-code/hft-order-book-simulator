@@ -16,6 +16,16 @@
 #include <optional>
 #include <vector>
 
+struct OpenOrder {
+    std::uint64_t order_id;
+    std::string user_id;
+    std::string symbol;
+    Side side;
+    std::int64_t price_paise;
+    std::uint64_t remaining_quantity;
+    OrderStatus status;
+};
+
 class TradingService {
 private:
 
@@ -136,4 +146,14 @@ public:
     std::optional<OrderStatus> get_order_status(
         std::uint64_t order_id
     ) const;
+
+    std::vector<OpenOrder> get_open_orders(
+    const std::string& user_id
+    ) const;
+
+    // Cancel an outstanding order and release its remaining reservations.
+    bool cancel_order(
+    std::uint64_t order_id,
+    const std::string& user_id
+    );
 };

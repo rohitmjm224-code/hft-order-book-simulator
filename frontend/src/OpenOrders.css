@@ -1,0 +1,13 @@
+.open-orders-panel { margin-top: 20px; padding: 22px; }
+.open-orders-table-wrap { overflow-x: auto; }
+.open-orders-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+.open-orders-table th { padding: 12px 10px; color: #7e899b; font-size: 9px; letter-spacing: 1px; text-align: left; border-bottom: 1px solid #293342; }
+.open-orders-table td { padding: 14px 10px; color: #dce3ed; font-size: 12px; border-bottom: 1px solid #202a37; white-space: nowrap; }
+.order-side { font-size: 10px; font-weight: 800; }
+.order-side.buy { color: #a8e96c; }
+.order-side.sell { color: #ff7777; }
+.cancel-order-button { border: 1px solid #653b42; border-radius: 6px; padding: 6px 10px; background: #2b1b20; color: #ff9999; font: inherit; font-size: 11px; cursor: pointer; }
+.cancel-order-button:disabled { opacity: .55; cursor: wait; }
+.open-orders-empty { padding: 24px 12px; color: #8995a7; text-align: center; font-size: 12px; }
+.open-orders-error { color: #ff9999; font-size: 12px; }
+.open-orders-footnote { margin: 14px 0 0; color: #687588; font-size: 10px; }

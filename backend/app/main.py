@@ -226,6 +226,35 @@ def submit_order(request: OrderRequest):
     }
 
 
+
+# ---------- Cancel orders ----------
+
+@app.delete("/orders/{order_id}")
+def cancel_order(order_id: int, user_id: str):
+    with engine_lock:
+        if not engine.has_user(user_id):
+            raise HTTPException(status_code=404, detail="User not found")
+
+        try:
+            cancelled = engine.cancel_order(order_id, user_id)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        if not cancelled:
+            raise HTTPException(
+                status_code=404,
+                detail="Order not found or not cancellable"
+            )
+
+    return {
+        "message": "Order cancelled successfully",
+        "order_id": order_id,
+        "user_id": user_id,
+        "status": "CANCELLED",
+    }
+
+
+
 # ---------- Market depth ----------
 
 @app.get("/symbols/{symbol}/order-book")
@@ -300,6 +329,37 @@ def get_trade_history(symbol: str):
             ],
         }
 
+# ---------- Open orders ----------
+
+@app.get("/users/{user_id}/orders")
+def get_open_orders(user_id: str):
+    with engine_lock:
+        if not engine.has_user(user_id):
+            raise HTTPException(status_code=404, detail="User not found")
+
+        orders = engine.get_open_orders(user_id)
+
+        return {
+            "user_id": user_id,
+            "count": len(orders),
+            "orders": [
+                {
+                    "order_id": order.order_id,
+                    "user_id": order.user_id,
+                    "symbol": order.symbol,
+                    "side": (
+                        "BUY"
+                        if order.side == trading_engine.Side.BUY
+                        else "SELL"
+                    ),
+                    "price_paise": order.price_paise,
+                    "price_rupees": order.price_paise / 100,
+                    "remaining_quantity": order.remaining_quantity,
+                    "status": order_status_to_string(order.status),
+                }
+                for order in orders
+            ],
+        }
 
 # ---------- Order status ----------
 
